@@ -64,6 +64,16 @@ export function buildIntro(f: PageFacts): string[] {
 
 /** What drives the price — different for lifts than for earthmoving machines. */
 export function buildFactors(e: EquipmentType): string[] {
+  if (e.category.toLowerCase().includes('material')) {
+    return [
+      'Lift capacity and maximum reach (a higher, heavier-lifting machine costs more per day)',
+      'Compact vs. standard vs. heavy-duty class',
+      'Attachments such as pallet forks, buckets, truss booms or work platforms',
+      'Rough-terrain capability and 4-wheel drive',
+      'Rental length: daily, weekly or 4-week rates',
+      'Delivery and pickup distance, plus operator training (OSHA requires it)',
+    ];
+  }
   if (e.category.toLowerCase().includes('lift')) {
     return [
       'Working height and reach (a taller lift costs more per day)',
@@ -93,11 +103,14 @@ export function buildFaqs(f: PageFacts): Faq[] {
   const { equipment: e, city, stateName, stateCode } = f;
   const range = rateRange(e.avg_daily_rate_usd);
   const isLift = e.category.toLowerCase().includes('lift');
+  const isHandler = e.category.toLowerCase().includes('material');
 
   return [
     {
       q: `Do I need a commercial license to rent a ${e.name} in ${stateName}?`,
-      a: isLift
+      a: isHandler
+        ? `Generally you do not need a commercial driver's license to rent a ${e.name.toLowerCase()} in ${stateName}, but you will need a valid government ID and, usually, proof of insurance. Federal OSHA rules require operators of powered industrial trucks such as telehandlers to be trained and evaluated, so many suppliers will ask for proof of training. Requirements vary by supplier and job site, so confirm when you get your quote.`
+        : isLift
         ? `Generally you do not need a commercial driver's license to rent a ${e.name.toLowerCase()} in ${stateName}, but you will need a valid government ID, and suppliers usually ask for proof of insurance. Federal OSHA rules require aerial lift operators to be trained, so many suppliers will ask for training documentation. Requirements vary by supplier and job site, so confirm when you get your quote.`
         : `In most cases you do not need a commercial driver's license to rent a ${e.name.toLowerCase()} in ${stateName}. Suppliers typically ask for a valid driver's license or government ID, a deposit or credit card, and proof of insurance (or they'll sell you a damage waiver). If you tow the machine yourself, check the trailer and towing-vehicle requirements. Policies differ by supplier, so confirm when you request your quote.`,
     },
