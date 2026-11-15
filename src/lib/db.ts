@@ -1,6 +1,7 @@
 // src/lib/db.ts
 // All D1 queries live here so pages stay declarative and the SQL is easy to audit.
 // Every query is parameterised (.bind) — never interpolate URL params into SQL.
+import { builtInCities } from './city-list';
 
 export interface EquipmentType {
   id: number;
@@ -76,7 +77,7 @@ export async function getCityName(db: D1Database, stateCode: string, citySlug: s
     .prepare(`SELECT y.city AS city FROM rental_yards y WHERE y.state = ? AND ${CITY_SLUG_SQL} = ? LIMIT 1`)
     .bind(stateCode, citySlug)
     .first<{ city: string }>();
-  return r?.city ?? null;
+  return r?.city ?? builtInCities(stateCode).find((c) => c.slug === citySlug)?.city ?? null;
 }
 
 /** Equipment types available in a city, with the number of local yards stocking each. */
@@ -108,7 +109,12 @@ export async function getCitiesInState(db: D1Database, stateCode: string) {
     )
     .bind(stateCode)
     .all<{ city: string; slug: string; yard_count: number }>();
-  return results;
+  // Add the built-in larger cities so every state has city pages, even with no yards yet.
+  const seen = new Set(results.map((r) => r.slug));
+  const extra = builtInCities(stateCode)
+    .filter((c) => !seen.has(c.slug))
+    .map((c) => ({ ...c, yard_count: 0 }));
+  return [...results, ...extra];
 }
 
 /** Cities with the most yards across all states — used for homepage links. */
