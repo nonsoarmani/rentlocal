@@ -163,7 +163,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=86400
               </div>
             ))}
           </div>
-          <p class="mt-4 max-w-3xl text-sm text-slate-700"><strong>Power:</strong> {deep.powerNote}</p>
+          <p class="mt-4 max-w-3xl text-sm text-slate-700"><strong>{deep.noteLabel}:</strong> {deep.powerNote}</p>
         </section>
 
         <section aria-labelledby="height-prices">
@@ -193,7 +193,11 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300, s-maxage=86400
             <ul class="mt-4 list-disc space-y-2 pl-5 text-slate-700">
               {deep.safety.map((c) => <li>{c}</li>)}
             </ul>
-            <p class="mt-3 text-sm text-slate-600">Source: <a class="underline" href={deep.safetyLink.href} rel="noopener" target="_blank">{deep.safetyLink.text}</a>. Always follow the machine's manual and your site's rules.</p>
+            {deep.safetyLink ? (
+              <p class="mt-3 text-sm text-slate-600">Source: <a class="underline" href={deep.safetyLink.href} rel="noopener" target="_blank">{deep.safetyLink.text}</a>. Always follow the machine's manual and your site's rules.</p>
+            ) : (
+              <p class="mt-3 text-sm text-slate-600">General guidance only. Always follow the machine's manual and your site's rules.</p>
+            )}
           </div>
         </section>
       </>
