@@ -1,0 +1,129 @@
+---
+// src/components/SupplierForm.astro — inquiry form for rental companies. Posts to /api/supplier.
+import { US_STATES } from '../lib/us-states';
+interface Props { equipmentOptions: Array<{ slug: string; name: string }>; sent?: boolean }
+const { equipmentOptions, sent = false } = Astro.props;
+const input =
+  'mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-slate-900 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30';
+const label = 'block text-sm font-medium text-slate-700';
+---
+
+<section id="apply" class="rounded-2xl bg-white p-6 shadow-xl ring-1 ring-slate-200">
+  <h2 class="text-xl font-bold text-slate-900">Ask about a supplier slot</h2>
+  <p class="mt-1 text-sm text-slate-600">Tell us about your company. We'll reply by email with the details. No obligation.</p>
+
+  {sent && <p role="status" class="mt-4 rounded-lg bg-green-50 px-4 py-3 text-green-800 ring-1 ring-green-200">Thanks, we received your inquiry and will email you soon.</p>}
+
+  <form id="supplier-form" method="post" action="/api/supplier" class="mt-5 space-y-4" novalidate>
+    <div class="hidden" aria-hidden="true">
+      <label>Leave blank <input type="text" name="company_website" tabindex="-1" autocomplete="off" /></label>
+    </div>
+
+    <div>
+      <label class={label} for="sup-company">Company name</label>
+      <input class={input} id="sup-company" name="company" type="text" maxlength="120" autocomplete="organization" required />
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class={label} for="sup-name">Your name</label>
+        <input class={input} id="sup-name" name="name" type="text" autocomplete="name" required />
+      </div>
+      <div>
+        <label class={label} for="sup-phone">Phone</label>
+        <input class={input} id="sup-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required />
+      </div>
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class={label} for="sup-email">Email</label>
+        <input class={input} id="sup-email" name="email" type="email" autocomplete="email" required />
+      </div>
+      <div>
+        <label class={label} for="sup-website">Website <span class="text-slate-400">(optional)</span></label>
+        <input class={input} id="sup-website" name="website" type="text" inputmode="url" maxlength="200" placeholder="yourcompany.com" />
+      </div>
+    </div>
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class={label} for="sup-city">Main city</label>
+        <input class={input} id="sup-city" name="city_text" type="text" maxlength="60" autocomplete="address-level2" required />
+      </div>
+      <div>
+        <label class={label} for="sup-state">State</label>
+        <select class={input} id="sup-state" name="state" required>
+          <option value="" disabled selected>Select…</option>
+          {US_STATES.map(([code, name]) => <option value={code}>{name}</option>)}
+        </select>
+      </div>
+    </div>
+
+    <fieldset>
+      <legend class={label}>Machines you rent</legend>
+      <div class="mt-2 grid grid-cols-2 gap-2 text-sm text-slate-700">
+        {equipmentOptions.map((e) => (
+          <label class="flex items-center gap-2"><input type="checkbox" name="machines" value={e.slug} class="h-4 w-4 rounded border-slate-300" /> {e.name}</label>
+        ))}
+      </div>
+    </fieldset>
+
+    <div>
+      <label class={label} for="sup-interest">What are you interested in?</label>
+      <select class={input} id="sup-interest" name="interest">
+        <option value="exclusive">Exclusive slot (only supplier for a machine in my city)</option>
+        <option value="featured">Featured supplier (shared, several cities or states)</option>
+        <option value="not_sure" selected>Not sure yet, tell me more</option>
+      </select>
+    </div>
+
+    <div>
+      <label class={label} for="sup-message">Anything else? <span class="text-slate-400">(optional)</span></label>
+      <textarea class={input} id="sup-message" name="message" rows="3" maxlength="1000"></textarea>
+    </div>
+
+    <label class="flex items-start gap-2 text-xs text-slate-600">
+      <input type="checkbox" name="consent" id="sup-consent" required class="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300" />
+      <span>I agree that RentLocalMachinery may contact me by phone, text or email about this inquiry. See our <a href="/privacy" class="underline">Privacy Policy</a> and <a href="/terms" class="underline">Terms</a>.</span>
+    </label>
+
+    <p id="sup-error" role="alert" class="hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"></p>
+    <button type="submit" id="sup-submit" class="w-full rounded-lg bg-brand-500 px-5 py-3 text-base font-bold text-steel-900 shadow transition hover:bg-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-500/40 disabled:opacity-60">
+      Send my inquiry
+    </button>
+  </form>
+
+  <div id="sup-success" class="hidden py-8 text-center" role="status">
+    <p class="text-2xl font-bold text-slate-900">Inquiry received ✓</p>
+    <p class="mt-2 text-slate-600">Thanks. We'll email you with the details soon.</p>
+  </div>
+</section>
+
+<script>
+  const form = document.getElementById('supplier-form') as HTMLFormElement | null;
+  if (form) {
+    const err = document.getElementById('sup-error')!;
+    const btn = document.getElementById('sup-submit') as HTMLButtonElement;
+    const ok = document.getElementById('sup-success')!;
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      err.classList.add('hidden');
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return;
+      }
+      btn.disabled = true;
+      btn.textContent = 'Sending…';
+      try {
+        const res = await fetch(form.action, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(form) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error((data as { error?: string }).error || 'Something went wrong.');
+        form.classList.add('hidden');
+        ok.classList.remove('hidden');
+      } catch (e) {
+        err.textContent = (e as Error).message;
+        err.classList.remove('hidden');
+        btn.disabled = false;
+        btn.textContent = 'Send my inquiry';
+      }
+    });
+  }
+</script>

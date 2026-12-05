@@ -1,0 +1,58 @@
+---
+// Page for equipment rental companies who want to receive quote requests (featured / exclusive supplier slots).
+import Layout from '../layouts/Layout.astro';
+import SupplierForm from '../components/SupplierForm.astro';
+import { getAllEquipment } from '../lib/db';
+
+const equipment = await getAllEquipment(Astro.locals.runtime.env.DB);
+const sent = Astro.url.searchParams.get('sent') === '1';
+Astro.response.headers.set('Cache-Control', sent ? 'no-store' : 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400');
+---
+
+<Layout
+  title="For Equipment Rental Companies: Get Quote Requests | RentLocalMachinery"
+  description="Own an equipment rental company? Get quote requests from renters in your city. Ask about an exclusive or featured supplier slot."
+  canonicalPath="/for-rental-companies"
+>
+  <div class="mx-auto max-w-6xl px-4 py-10">
+    <div class="grid items-start gap-8 lg:grid-cols-5">
+      <div class="lg:col-span-3">
+        <h1 class="text-3xl font-extrabold text-slate-900">Get quote requests from renters in your city</h1>
+        <p class="mt-3 text-lg text-slate-700">
+          People search for equipment rentals on RentLocalMachinery, see typical prices, and send a quote request.
+          If you rent equipment, we can send those requests to you.
+        </p>
+
+        <h2 class="mt-8 text-2xl font-bold text-slate-900">How it works</h2>
+        <ol class="mt-4 space-y-3">
+          <li class="rounded-xl bg-white p-4 ring-1 ring-slate-200"><p class="font-bold">1. Tell us what you rent and where</p><p class="mt-1 text-sm text-slate-600">Your city, the machines you have, and the kind of slot you want.</p></li>
+          <li class="rounded-xl bg-white p-4 ring-1 ring-slate-200"><p class="font-bold">2. We agree the details by email</p><p class="mt-1 text-sm text-slate-600">We reply with how a slot works and the cost. Nothing is charged by sending this form.</p></li>
+          <li class="rounded-xl bg-white p-4 ring-1 ring-slate-200"><p class="font-bold">3. We send you the requests</p><p class="mt-1 text-sm text-slate-600">When a renter in your area asks for a machine you have, we pass you their request: name, contact details, dates and delivery ZIP.</p></li>
+        </ol>
+
+        <h2 class="mt-8 text-2xl font-bold text-slate-900">Slot options</h2>
+        <div class="mt-4 grid gap-4 sm:grid-cols-2">
+          <div class="rounded-xl bg-white p-5 ring-1 ring-slate-200">
+            <h3 class="font-bold text-slate-900">Exclusive slot</h3>
+            <p class="mt-2 text-sm text-slate-700">You are the only supplier we send requests to for a chosen machine in a chosen city. For example, boom lifts in your city.</p>
+          </div>
+          <div class="rounded-xl bg-white p-5 ring-1 ring-slate-200">
+            <h3 class="font-bold text-slate-900">Featured supplier</h3>
+            <p class="mt-2 text-sm text-slate-700">You are one of a small group of suppliers we send requests to, for one or several cities or states.</p>
+          </div>
+        </div>
+
+        <h2 class="mt-8 text-2xl font-bold text-slate-900">Things to know</h2>
+        <ul class="mt-3 list-disc space-y-2 pl-5 text-slate-700">
+          <li>We are a quote-request service, not a rental company. The rental agreement is between you and the renter.</li>
+          <li>We cannot promise a number of requests. It depends on how many renters search in your area.</li>
+          <li>Each renter agrees to be contacted by suppliers when they send a request.</li>
+        </ul>
+      </div>
+
+      <div class="lg:col-span-2">
+        <SupplierForm equipmentOptions={equipment.map((e) => ({ slug: e.slug, name: e.name }))} sent={sent} />
+      </div>
+    </div>
+  </div>
+</Layout>

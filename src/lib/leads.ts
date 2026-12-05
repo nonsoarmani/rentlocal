@@ -37,6 +37,10 @@ export interface Lead {
   sale_amount_usd: number | null;
   routed_to_yard_id: number | null;
   updated_at: string | null;
+  lead_type: 'quote' | 'supplier' | null; // supplier = a rental company asking about a featured slot
+  company: string | null;
+  website: string | null;
+  details: string | null;
   // joined for display
   equipment_name: string | null;
   requested_yard_name: string | null;
@@ -62,6 +66,10 @@ export async function ensureLeadSchema(db: D1Database): Promise<void> {
     ['routed_to_yard_id', 'INTEGER'],
     ['updated_at', 'TEXT'],
     ['consent_at', 'TEXT'], // when the visitor ticked the "contact me" consent box
+    ['lead_type', "TEXT DEFAULT 'quote'"], // 'quote' = renter request, 'supplier' = rental company inquiry
+    ['company', 'TEXT'],
+    ['website', 'TEXT'],
+    ['details', 'TEXT'],
   ];
   for (const [col, type] of wanted) {
     if (!have.has(col)) await db.prepare(`ALTER TABLE leads ADD COLUMN ${col} ${type}`).run();
@@ -105,12 +113,23 @@ export async function getLeadStats(db: D1Database): Promise<LeadStats> {
 
 export const PAGE_SIZE = 25;
 
-export async function listLeads(db: D1Database, status: string, page: number) {
+export const LEAD_TYPES = ['quote', 'supplier'] as const;
+export const TYPE_LABEL: Record<string, string> = { quote: 'Quote requests', supplier: 'Supplier inquiries' };
+
+export async function getTypeCounts(db: D1Database): Promise<Record<string, number>> {
+  const { results } = await db
+    .prepare("SELECT COALESCE(lead_type, 'quote') AS t, COUNT(*) AS n FROM leads GROUP BY COALESCE(lead_type, 'quote')")
+    .all<{ t: string; n: number }>();
+  return Object.fromEntries(results.map((r) => [r.t, r.n]));
+}
+
+export async function listLeads(db: D1Database, status: string, page: number, type = '') {
   const filter = (STATUSES as readonly string[]).includes(status) ? status : '';
+  const typeFilter = (LEAD_TYPES as readonly string[]).includes(type) ? type : '';
   const total =
     (await db
-      .prepare('SELECT COUNT(*) AS n FROM leads WHERE (? = \'\' OR status = ?)')
-      .bind(filter, filter)
+      .prepare("SELECT COUNT(*) AS n FROM leads WHERE (? = '' OR status = ?) AND (? = '' OR COALESCE(lead_type, 'quote') = ?)")
+      .bind(filter, filter, typeFilter, typeFilter)
       .first<{ n: number }>())?.n ?? 0;
   const { results } = await db
     .prepare(
@@ -119,13 +138,13 @@ export async function listLeads(db: D1Database, status: string, page: number) {
          LEFT JOIN equipment_types e ON e.slug = l.equipment_slug
          LEFT JOIN rental_yards ry   ON ry.id = l.yard_id
          LEFT JOIN rental_yards rt   ON rt.id = l.routed_to_yard_id
-        WHERE (? = '' OR l.status = ?)
+        WHERE (? = '' OR l.status = ?) AND (? = '' OR COALESCE(l.lead_type, 'quote') = ?)
         ORDER BY l.id DESC
         LIMIT ? OFFSET ?`,
     )
-    .bind(filter, filter, PAGE_SIZE, (Math.max(1, page) - 1) * PAGE_SIZE)
+    .bind(filter, filter, typeFilter, typeFilter, PAGE_SIZE, (Math.max(1, page) - 1) * PAGE_SIZE)
     .all<Lead>();
-  return { leads: results, total, filter };
+  return { leads: results, total, filter, typeFilter };
 }
 
 export interface UpdateLeadInput {
@@ -198,4 +217,28 @@ export function leadSummary(lead: Lead, cityName: string): string {
     `Phone: ${lead.phone}`,
     `Email: ${lead.email}`,
   ].join('\n');
+}
+
+export interface SupplierInput {
+  company: string;
+  name: string;
+  phone: string;
+  email: string;
+  website: string;
+  state: string;
+  city_slug: string;
+  equipment_slug: string; // first machine they rent, or 'any'
+  details: string; // plain text: interest, machines, message
+}
+
+/** Saves a rental company's inquiry into the same leads table (lead_type = 'supplier'). */
+export async function insertSupplierLead(db: D1Database, l: SupplierInput) {
+  return db
+    .prepare(
+      `INSERT INTO leads (name, phone, email, delivery_zip, start_date, duration, equipment_slug, state, city_slug,
+                          page_url, consent_at, lead_type, company, website, details)
+       VALUES (?, ?, ?, '', '', '', ?, ?, ?, '/for-rental-companies', datetime('now'), 'supplier', ?, ?, ?)`,
+    )
+    .bind(l.name, l.phone, l.email, l.equipment_slug, l.state, l.city_slug, l.company, l.website || null, l.details)
+    .run();
 }

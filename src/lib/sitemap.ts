@@ -21,7 +21,7 @@ export async function buildUrlList(db: D1Database): Promise<string[]> {
       .all<{ state: string; city: string; equipment: string }>(),
   ]);
 
-  const urls: string[] = ['/'];
+  const urls: string[] = ['/', '/for-rental-companies'];
   for (const [, name] of US_STATES) urls.push(`/rentals/${slugify(name)}`); // every state page exists
   for (const { state, city } of cities.results) {
     const st = stateFromCode(state);
